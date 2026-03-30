@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>포커 카드 야구 - Card Match</title>
+    <style>
+        :root {
+            --bg-color: #0e351d; /* 포커 매트 색상 */
+            --card-bg: #ffffff;
+            --accent-color: #f1c40f;
+        }
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-color);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+        .game-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+            border: 2px solid var(--accent-color);
+            width: 100%;
+            max-width: 450px;
+        }
+        h1 { color: var(--accent-color); margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        
+        .selection-area {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 30px 0;
+        }
+
+        /* 드롭다운 스타일링 */
+        select {
+            width: 90px;
+            height: 120px;
+            font-size: 20px;
+            font-weight: bold;
+            text-align: center;
+            border-radius: 12px;
+            border: 3px solid #ccc;
+            background: white;
+            cursor: pointer;
+            outline: none;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        select:hover { transform: translateY(-5px); border-color: var(--accent-color); }
+        
+        button {
+            background: #c0392b;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px #871a10;
+            transition: 0.1s;
+        }
+        button:active { transform: translateY(3px); box-shadow: 0 1px #871a10; }
+
+        .log-container {
+            margin-top: 30px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            height: 200px;
+            overflow-y: auto;
+            text-align: left;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .log-entry {
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 5px 0;
+            font-size: 14px;
+        }
+        .strike { color: #ff4757; font-weight: bold; }
+        .ball { color: #ffa502; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="game-card">
+    <h1>🃏 POKER BASEBALL</h1>
+    <p>3장의 카드를 선택하고 <strong>BET</strong> 하세요!</p>
+
+    <div class="selection-area">
+        <select class="card-select" id="c1"></select>
+        <select class="card-select" id="c2"></select>
+        <select class="card-select" id="c3"></select>
+    </div>
+
+    <button onclick="playRound()">CHECK RESULT (BET)</button>
+
+    <div class="log-container" id="gameLog">
+        <div>-- GAME HISTORY --</div>
+    </div>
+</div>
+
+<script>
+    const suits = ['♠', '♥', '♣', '◆'];
+    const ranks = ['A', 'J', 'Q', 'K'];
+    let deck = [];
+    let answer = [];
+
+    // 카드 덱 생성 (16장)
+    suits.forEach(s => {
+        ranks.forEach(r => deck.push(`${s}${r}`));
+    });
+
+    function initGame() {
+        // 정답 3장 무작위 추출
+        let shuffled = [...deck].sort(() => 0.5 - Math.random());
+        answer = shuffled.slice(0, 3);
+        console.log("정답(확인용):", answer);
+
+        // 드롭다운 옵션 채우기
+        const selects = document.querySelectorAll('.card-select');
+        selects.forEach(sel => {
+            sel.innerHTML = '<option value="" disabled selected>?</option>';
+            deck.forEach(card => {
+                const opt = document.createElement('option');
+                opt.value = card;
+                opt.innerText = card;
+                // 하트나 다이아몬드는 빨간색으로 표시 (일부 브라우저 제한적)
+                if(card.includes('♥') || card.includes('◆')) opt.style.color = 'red';
+                sel.appendChild(opt);
+            });
+        });
+        document.getElementById('gameLog').innerHTML = '<div>-- GAME HISTORY --</div>';
+    }
+
+    function playRound() {
+        const s1 = document.getElementById('c1').value;
+        const s2 = document.getElementById('c2').value;
+        const s3 = document.getElementById('c3').value;
+
+        if (!s1 || !s2 || !s3) {
+            alert("카드 3장을 모두 골라주세요!");
+            return;
+        }
+
+        const guess = [s1, s2, s3];
+        if (new Set(guess).size !== 3) {
+            alert("중복된 카드는 선택할 수 없습니다!");
+            return;
+        }
+
+        let strikes = 0;
+        let balls = 0;
+
+        guess.forEach((card, i) => {
+            if (card === answer[i]) {
+                strikes++;
+            } else if (answer.includes(card)) {
+                balls++;
+            }
+        });
+
+        updateLog(guess, strikes, balls);
+
+        if (strikes === 3) {
+            alert("🎊 JACKPOT! 3 스트라이크입니다! 게임을 재시작합니다.");
+            initGame();
+        }
+    }
+
+    function updateLog(guess, s, b) {
+        const log = document.getElementById('gameLog');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerHTML = `[${guess.join(' ')}] : <span class="strike">${s}S</span> <span class="ball">${b}B</span>`;
+        log.prepend(entry);
+    }
+
+    // 초기 실행
+    initGame();
+</script>
+
+</body>
+</html>
